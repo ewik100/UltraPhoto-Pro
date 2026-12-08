@@ -33,6 +33,7 @@ class EditorActivity : ComponentActivity() {
     private val executor = Executors.newSingleThreadExecutor()
     private val handler = Handler(Looper.getMainLooper())
     private val version = AtomicInteger(0)
+    private val sliderBars = mutableListOf<Pair<SeekBar, Int>>()
     private var brightness = 0
     private var contrast = 100
     private var saturation = 100
@@ -62,10 +63,10 @@ class EditorActivity : ComponentActivity() {
             setBackgroundColor(Color.BLACK)
         }
         root.addView(imageView, LinearLayout.LayoutParams(-1, 0, 1f))
-        root.addView(sliderRow("Свет", -100, 100) { brightness = it; render() })
+        root.addView(sliderRow("Свет", -100, 100, 0) { brightness = it; render() })
         root.addView(sliderRow("Контраст", 0, 200, 100) { contrast = it; render() })
         root.addView(sliderRow("Насыщенность", 0, 200, 100) { saturation = it; render() })
-        root.addView(sliderRow("Теплота", -60, 60) { warmth = it; render() })
+        root.addView(sliderRow("Теплота", -60, 60, 0) { warmth = it; render() })
         root.addView(sliderRow("Виньетка", 0, 100) { vignette = it; render() })
         val actions = LinearLayout(this).apply { gravity = Gravity.CENTER }
         actions.addView(actionButton("Поворот 90°") { rotation = (rotation + 90) % 360; render() }, LinearLayout.LayoutParams(0, 50, 1f))
@@ -87,6 +88,7 @@ class EditorActivity : ComponentActivity() {
         val row = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         row.addView(text(title, 12f, Color.WHITE))
         val seek = SeekBar(this).apply { this.max = max - min; progress = initial - min }
+        sliderBars.add(seek to (initial - min))
         seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
                 if (fromUser) onChange(progress + min)
@@ -113,12 +115,25 @@ class EditorActivity : ComponentActivity() {
         if (requestCode == 101 && resultCode == RESULT_OK) {
             val uri = data?.data ?: return
             try {
-                contentResolver.openInputStream(uri)?.use { original = BitmapFactory.decodeStream(it)?.copy(Bitmap.Config.ARGB_8888, true) }
+                original = decodeForEditing(uri)
                 reset()
             } catch (error: Exception) {
                 Toast.makeText(this, "Не удалось открыть фото: ${error.localizedMessage}", Toast.LENGTH_LONG).show()
             }
         }
+    }
+
+    private fun decodeForEditing(uri: Uri): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        var sample = 1
+        while (bounds.outWidth / sample > 3000 || bounds.outHeight / sample > 3000) sample *= 2
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        return contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+            ?.copy(Bitmap.Config.ARGB_8888, true)
     }
 
     private fun render() {
@@ -139,6 +154,7 @@ class EditorActivity : ComponentActivity() {
 
     private fun reset() {
         brightness = 0; contrast = 100; saturation = 100; warmth = 0; vignette = 0; rotation = 0
+        sliderBars.forEach { (bar, initialProgress) -> bar.progress = initialProgress }
         original?.let { imageView.setImageBitmap(it); edited = it }
     }
 
