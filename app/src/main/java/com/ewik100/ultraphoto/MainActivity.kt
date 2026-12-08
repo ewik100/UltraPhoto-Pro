@@ -142,14 +142,15 @@ class MainActivity : ComponentActivity() {
         future.addListener({
             val provider = future.get()
             val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
-            imageCapture = ImageCapture.Builder()
+            val capture = ImageCapture.Builder()
                 .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
                 .setJpegQuality(100)
                 .build()
+            imageCapture = capture
             val selector = if (frontCamera) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
             try {
                 provider.unbindAll()
-                camera = provider.bindToLifecycle(this, selector, preview, imageCapture)
+                camera = provider.bindToLifecycle(this, selector, preview, capture)
                 updateControls()
             } catch (error: Exception) {
                 Toast.makeText(this, "Не удалось запустить камеру: ${error.localizedMessage}", Toast.LENGTH_LONG).show()
