@@ -207,6 +207,7 @@ class EditorActivity : ComponentActivity() {
     }
 
     private fun loadImage(uri: Uri) {
+        renderId.incrementAndGet()
         infoText.text = "ЗАГРУЗКА ФОТОГРАФИИ…"
         worker.execute {
             try {
@@ -317,9 +318,10 @@ class EditorActivity : ComponentActivity() {
                         put(MediaStore.MediaColumns.IS_PENDING, 1)
                     }
                 }
-                uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                val outputUri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
                     ?: throw IllegalStateException("Не удалось создать файл")
-                val stream = contentResolver.openOutputStream(uri)
+                uri = outputUri
+                val stream = contentResolver.openOutputStream(outputUri)
                     ?: throw IllegalStateException("Не удалось открыть файл для записи")
                 stream.use {
                     if (!snapshot.compress(Bitmap.CompressFormat.JPEG, 98, it)) {
@@ -328,7 +330,7 @@ class EditorActivity : ComponentActivity() {
                 }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     val ready = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
-                    contentResolver.update(uri, ready, null, null)
+                    contentResolver.update(outputUri, ready, null, null)
                 }
                 mainHandler.post { Toast.makeText(this, "Фото сохранено · Pictures/UltraPhoto", Toast.LENGTH_LONG).show() }
             } catch (error: Exception) {
@@ -415,7 +417,6 @@ class EditorActivity : ComponentActivity() {
             val maxDist = sqrt(cx * cx + cy * cy).coerceAtLeast(1f)
             val exposureGain = 2f.pow(p.exposure.coerceIn(-2f, 2f))
             val con = p.contrast.coerceIn(0.5f, 1.6f)
-            val sat = (1f + p.vibrance * 0.0f).coerceIn(0.4f, 1.8f)
             val warm = p.warmth.coerceIn(-60, 60) * 0.75f
             val vignetteStrength = p.vignette.coerceIn(0f, 1f) * 0.65f
             val sharpen = p.sharpness.coerceIn(0f, 1f) * 0.75f
@@ -448,7 +449,7 @@ class EditorActivity : ComponentActivity() {
                     val minChannel = min(red, min(green, blue))
                     val chroma = ((maxChannel - minChannel) / 255f).coerceIn(0f, 1f)
                     val adaptiveVibrance = 1f + p.vibrance.coerceIn(-1f, 1f) * (1f - chroma) * 0.9f
-                    val saturation = adaptiveVibrance.coerceIn(0f, 1.9f) * sat
+                    val saturation = adaptiveVibrance.coerceIn(0f, 1.9f)
                     red = gray + (red - gray) * saturation
                     green = gray + (green - gray) * saturation
                     blue = gray + (blue - gray) * saturation
