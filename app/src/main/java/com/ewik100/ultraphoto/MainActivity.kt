@@ -58,7 +58,9 @@ class MainActivity : ComponentActivity() {
     private lateinit var gridOverlay: GridOverlay
     private lateinit var proPanel: LinearLayout
     private lateinit var zoomRow: LinearLayout
-    private lateinit var shutter: TextView
+    private lateinit var shutter: FrameLayout
+    private lateinit var shutterLabel: TextView
+    private lateinit var shutterFill: View
     private lateinit var statusText: TextView
     private lateinit var modePhoto: TextView
     private lateinit var modeVideo: TextView
@@ -444,8 +446,8 @@ class MainActivity : ComponentActivity() {
         if (enabled) selectedExtension = null
         modePhoto.background = rounded(if (!enabled) ACCENT_DARK else SURFACE, 18)
         modeVideo.background = rounded(if (enabled) ACCENT_DARK else SURFACE, 18)
-        shutter.text = if (enabled) "REC" else " "
-        shutter.setTextColor(if (enabled) Color.WHITE else Color.TRANSPARENT)
+        shutterLabel.text = if (enabled) "REC" else ""
+        shutterFill.background = oval(if (enabled) 0xFFE45B52.toInt() else ACCENT)
         bindCamera()
     }
 
@@ -588,13 +590,13 @@ class MainActivity : ComponentActivity() {
             activeRecording = pending.start(mainExecutor) { event ->
                 when (event) {
                     is VideoRecordEvent.Start -> {
-                        shutter.text = "STOP"
+                        shutterLabel.text = "STOP"
                         statusText.text = "ИДЁТ ЗАПИСЬ ВИДЕО"
                     }
                     is VideoRecordEvent.Status -> Unit
                     is VideoRecordEvent.Finalize -> {
                         activeRecording = null
-                        shutter.text = "REC"
+                        shutterLabel.text = "REC"
                         event.outputResults.outputUri.takeIf { it != android.net.Uri.EMPTY }?.let { uri ->
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                                 val ready = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
@@ -607,7 +609,7 @@ class MainActivity : ComponentActivity() {
                             toast("Видео сохранено в Movies/UltraPhoto")
                         }
                         statusText.text = "ВИДЕО · 4K ПРИ ПОДДЕРЖКЕ УСТРОЙСТВОМ"
-                        shutter.text = "REC"
+                        shutterLabel.text = "REC"
                     }
                 }
             }
@@ -620,7 +622,7 @@ class MainActivity : ComponentActivity() {
     private fun stopRecording() {
         activeRecording?.stop()
         activeRecording = null
-        shutter.text = "REC"
+        shutterLabel.text = "REC"
     }
 
     private fun openEditor() {
@@ -643,23 +645,32 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun shutterButton(): TextView {
-        return TextView(this).apply {
-            text = " "
-            gravity = Gravity.CENTER
+    private fun shutterButton(): FrameLayout {
+        return FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(Color.TRANSPARENT)
                 setStroke(dp(4), Color.WHITE)
             }
-            val inner = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(ACCENT)
+            shutterFill = View(this@MainActivity).apply { background = oval(ACCENT) }
+            addView(shutterFill, FrameLayout.LayoutParams(dp(56), dp(56), Gravity.CENTER))
+            shutterLabel = TextView(this@MainActivity).apply {
+                gravity = Gravity.CENTER
+                textSize = 11f
+                setTextColor(Color.WHITE)
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
             }
-            foreground = inner
+            addView(shutterLabel, FrameLayout.LayoutParams(-1, -1))
             setOnClickListener {
                 if (isVideoMode) toggleVideoRecording() else takePhoto()
             }
+        }
+    }
+
+    private fun oval(color: Int): GradientDrawable {
+        return GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(color)
         }
     }
 
@@ -689,7 +700,7 @@ class MainActivity : ComponentActivity() {
         return HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
-            addView(child, HorizontalScrollView.LayoutParams(-2, -2))
+            addView(child, FrameLayout.LayoutParams(-2, -2))
         }
     }
 
