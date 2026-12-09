@@ -99,7 +99,7 @@ class MainActivity : ComponentActivity() {
     )
     private val flashNames = arrayOf("Вспышка · AUTO", "Вспышка · OFF", "Вспышка · ON")
 
-    private val mainExecutor by lazy { ContextCompat.getMainExecutor(this) }
+    private val uiExecutor by lazy { ContextCompat.getMainExecutor(this) }
 
     private val cameraPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -294,11 +294,11 @@ class MainActivity : ComponentActivity() {
                 managerFuture.addListener({
                     extensionsManager = try { managerFuture.get() } catch (_: Exception) { null }
                     bindCamera()
-                }, mainExecutor)
+                }, uiExecutor)
             } catch (error: Exception) {
                 toast("Камера не запустилась: " + (error.localizedMessage ?: "ошибка"))
             }
-        }, mainExecutor)
+        }, uiExecutor)
     }
 
     private fun bindCamera() {
@@ -542,7 +542,7 @@ class MainActivity : ComponentActivity() {
         val output = ImageCapture.OutputFileOptions.Builder(
             contentResolver, MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values
         ).build()
-        capture.takePicture(output, mainExecutor, object : ImageCapture.OnImageSavedCallback {
+        capture.takePicture(output, uiExecutor, object : ImageCapture.OnImageSavedCallback {
             override fun onImageSaved(result: ImageCapture.OutputFileResults) {
                 result.savedUri?.let { uri ->
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -587,7 +587,7 @@ class MainActivity : ComponentActivity() {
             ).setContentValues(values).build()
             var pending = capture.output.prepareRecording(this, options)
             if (withAudio) pending = pending.withAudioEnabled()
-            activeRecording = pending.start(mainExecutor) { event ->
+            activeRecording = pending.start(uiExecutor) { event ->
                 when (event) {
                     is VideoRecordEvent.Start -> {
                         shutterLabel.text = "STOP"
