@@ -48,13 +48,22 @@ class EditorActivity : ComponentActivity() {
     private var contrast = 100
     private var highlights = 0
     private var shadows = 0
+    private var saturation = 100
     private var vibrance = 0
+    private var monochrome = false
     private var warmth = 0
     private var sharpness = 0
     private var vignette = 0
     private var rotation = 0
 
-    private data class Control(val bar: SeekBar, val initial: Int, val value: TextView, val min: Int)
+    private data class Control(
+        val bar: SeekBar,
+        val initial: Int,
+        val value: TextView,
+        val min: Int,
+        val title: String,
+        val suffix: String
+    )
 
     private val openImage = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) loadImage(uri)
@@ -131,7 +140,16 @@ class EditorActivity : ComponentActivity() {
         tools.addView(slider("Контраст", 50, 160, 100, "%") { contrast = it; scheduleRender() })
         tools.addView(slider("Света", -100, 100, 0, "") { highlights = it; scheduleRender() })
         tools.addView(slider("Тени", -100, 100, 0, "") { shadows = it; scheduleRender() })
-        tools.addView(slider("Насыщенность / Vibrance", -100, 100, 0, "") { vibrance = it; scheduleRender() })
+        tools.addView(slider("Насыщенность", 0, 200, 100, "%") {
+            saturation = it
+            monochrome = false
+            scheduleRender()
+        })
+        tools.addView(slider("Vibrance", -100, 100, 0, "") {
+            vibrance = it
+            monochrome = false
+            scheduleRender()
+        })
         tools.addView(slider("Температура", -60, 60, 0, "") { warmth = it; scheduleRender() })
         tools.addView(slider("Резкость", 0, 100, 0, "") { sharpness = it; scheduleRender() })
         tools.addView(slider("Виньетка", 0, 100, 0, "") { vignette = it; scheduleRender() })
@@ -170,12 +188,12 @@ class EditorActivity : ComponentActivity() {
             max = maxValue - minValue
             progress = initial - minValue
         }
-        controls.add(Control(bar, initial - minValue, value, minValue))
+        controls.add(Control(bar, initial - minValue, value, minValue, title, suffix))
         bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 if (!fromUser) return
                 val current = progress + minValue
-                value.text = current.toString() + suffix
+                value.text = formatControlValue(title, current, suffix)
                 onChange(current)
             }
             override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
@@ -185,24 +203,31 @@ class EditorActivity : ComponentActivity() {
         return row
     }
 
+    private fun formatControlValue(title: String, value: Int, suffix: String): String {
+        return if (title == "Экспозиция") {
+            String.format(Locale.US, "%.1f EV", value / 10f)
+        } else {
+            value.toString() + suffix
+        }
+    }
+
     private fun applyPreset(preset: Int) {
         when (preset) {
-            0 -> { exposure = 0; contrast = 100; highlights = 0; shadows = 0; vibrance = 0; warmth = 0; sharpness = 0; vignette = 0 }
-            1 -> { exposure = -2; contrast = 118; highlights = -12; shadows = 18; vibrance = 18; warmth = -8; sharpness = 12; vignette = 22 }
-            2 -> { exposure = 2; contrast = 108; highlights = -20; shadows = 12; vibrance = 14; warmth = 24; sharpness = 8; vignette = 8 }
-            3 -> { exposure = 0; contrast = 112; highlights = -10; shadows = 12; vibrance = -100; warmth = 0; sharpness = 10; vignette = 14 }
+            0 -> { exposure = 0; contrast = 100; highlights = 0; shadows = 0; saturation = 100; vibrance = 0; monochrome = false; warmth = 0; sharpness = 0; vignette = 0 }
+            1 -> { exposure = -2; contrast = 118; highlights = -12; shadows = 18; saturation = 112; vibrance = 18; monochrome = false; warmth = -8; sharpness = 12; vignette = 22 }
+            2 -> { exposure = 2; contrast = 108; highlights = -20; shadows = 12; saturation = 108; vibrance = 14; monochrome = false; warmth = 24; sharpness = 8; vignette = 8 }
+            3 -> { exposure = 0; contrast = 112; highlights = -10; shadows = 12; saturation = 0; vibrance = 0; monochrome = true; warmth = 0; sharpness = 10; vignette = 14 }
         }
         syncControls()
         scheduleRender()
     }
 
     private fun syncControls() {
-        val values = listOf(exposure, contrast, highlights, shadows, vibrance, warmth, sharpness, vignette)
+        val values = listOf(exposure, contrast, highlights, shadows, saturation, vibrance, warmth, sharpness, vignette)
         controls.forEachIndexed { index, control ->
             val value = values[index]
             control.bar.progress = value - control.min
-            val suffix = if (index == 0) " EV" else if (index == 1) "%" else ""
-            control.value.text = value.toString() + suffix
+            control.value.text = formatControlValue(control.title, value, control.suffix)
         }
     }
 
@@ -258,7 +283,7 @@ class EditorActivity : ComponentActivity() {
         val id = renderId.incrementAndGet()
         val p = Params(
             exposure / 10f, contrast / 100f, highlights / 100f, shadows / 100f,
-            vibrance / 100f, warmth, sharpness / 100f, vignette / 100f, rotation
+            saturation / 100f, vibrance / 100f, warmth, sharpness / 100f, vignette / 100f, rotation, monochrome
         )
         worker.execute {
             val result = ClassicImageProcessor.render(source, p) { id != renderId.get() }
@@ -282,7 +307,8 @@ class EditorActivity : ComponentActivity() {
 
     private fun resetEdits() {
         exposure = 0; contrast = 100; highlights = 0; shadows = 0
-        vibrance = 0; warmth = 0; sharpness = 0; vignette = 0; rotation = 0
+        saturation = 100; vibrance = 0; monochrome = false
+        warmth = 0; sharpness = 0; vignette = 0; rotation = 0
         syncControls()
         renderId.incrementAndGet()
         mainHandler.removeCallbacks(renderTask)
@@ -387,9 +413,6 @@ class EditorActivity : ComponentActivity() {
         mainHandler.removeCallbacks(renderTask)
         renderId.incrementAndGet()
         worker.shutdownNow()
-        val current = edited
-        val source = original
-        if (current != null && current !== source && !current.isRecycled) current.recycle()
         super.onDestroy()
     }
 
@@ -398,11 +421,13 @@ class EditorActivity : ComponentActivity() {
         val contrast: Float,
         val highlights: Float,
         val shadows: Float,
+        val saturation: Float,
         val vibrance: Float,
         val warmth: Int,
         val sharpness: Float,
         val vignette: Float,
-        val rotation: Int
+        val rotation: Int,
+        val monochrome: Boolean
     )
 
     private object ClassicImageProcessor {
@@ -445,14 +470,20 @@ class EditorActivity : ComponentActivity() {
                     blue = (blue - 127.5f) * con + 127.5f
 
                     val gray = 0.2126f * red + 0.7152f * green + 0.0722f * blue
-                    val maxChannel = max(red, max(green, blue))
-                    val minChannel = min(red, min(green, blue))
-                    val chroma = ((maxChannel - minChannel) / 255f).coerceIn(0f, 1f)
-                    val adaptiveVibrance = 1f + p.vibrance.coerceIn(-1f, 1f) * (1f - chroma) * 0.9f
-                    val saturation = adaptiveVibrance.coerceIn(0f, 1.9f)
-                    red = gray + (red - gray) * saturation
-                    green = gray + (green - gray) * saturation
-                    blue = gray + (blue - gray) * saturation
+                    if (p.monochrome) {
+                        red = gray
+                        green = gray
+                        blue = gray
+                    } else {
+                        val maxChannel = max(red, max(green, blue))
+                        val minChannel = min(red, min(green, blue))
+                        val chroma = ((maxChannel - minChannel) / 255f).coerceIn(0f, 1f)
+                        val adaptiveVibrance = 1f + p.vibrance.coerceIn(-1f, 1f) * (1f - chroma) * 0.9f
+                        val saturationGain = (p.saturation.coerceIn(0f, 2f) * adaptiveVibrance).coerceIn(0f, 2f)
+                        red = gray + (red - gray) * saturationGain
+                        green = gray + (green - gray) * saturationGain
+                        blue = gray + (blue - gray) * saturationGain
+                    }
 
                     red += warm
                     blue -= warm
