@@ -738,11 +738,11 @@ class MainActivity : ComponentActivity() {
         private const val FORMAT_JPEG = 0
         private const val FORMAT_RAW = 1
         private const val FORMAT_ULTRA_HDR = 2
-        private const val CANVAS = 0xFF090C11.toInt()
-        private const val PANEL = 0xF0171C25.toInt()
-        private const val SURFACE = 0xFF222A35.toInt()
-        private const val ACCENT = 0xFFE7A66B.toInt()
-        private const val ACCENT_DARK = 0xFF63432D.toInt()
-        private const val MUTED = 0xFFAAB3C0.toInt()
+        private const val CANVAS = 0xFF0B0B12.toInt()
+        private const val PANEL = 0xF0171722.toInt()
+        private const val SURFACE = 0xFF252536.toInt()
+        private const val ACCENT = 0xFFB88CFF.toInt()
+        private const val ACCENT_DARK = 0xFF49386B.toInt()
+        private const val MUTED = 0xFFA8A5BA.toInt()
     }
 }
