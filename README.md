@@ -1,35 +1,42 @@
-# UltraPhoto Pro
+# UltraPhoto Pro 1.1.0
 
-Offline Android camera and classic photo editor. No AI, no account, no cloud upload, no analytics SDK.
+A local-first Android camera and classic photo editor. No AI models, cloud upload, account, analytics SDK, or network permission.
 
-## Current implementation
+## Camera
 
-- CameraX live preview and still JPEG capture; JPEG encoder quality is set to 100.
-- Automatic focus, exposure and white balance are delegated to the device camera pipeline.
-- Tap-to-focus and metering, on-screen zoom, rear/front camera switching and torch control.
-- Optional Pro panel with exposure compensation (EV).
-- Saves photos to Pictures/UltraPhoto through Android MediaStore.
-- Offline editor: brightness, contrast, saturation, warmth, vignette and 90-degree rotation.
-- Deterministic classic pixel processing; no neural networks and no network requests.
+- CameraX 1.7.0, using the device's Camera2 camera pipeline.
+- Quality-first full-resolution ImageCapture selection: CameraX defaults to the largest supported still-image resolution for the chosen camera/use-case combination.
+- Automatic autofocus, auto exposure and auto white balance managed by the camera HAL.
+- Tap-to-focus, pinch-to-zoom, on-screen lens/zoom stops, front/rear camera switching.
+- Device-provided Camera Extensions: Night, HDR and Auto. Each mode is queried before binding; unsupported OEM modes are not offered as active features.
+- Still output capability query for RAW/DNG and Ultra HDR JPEG_R. These are enabled only when the active camera reports support.
+- Exposure compensation, three flash modes, composition grid and Android low-light boost when the device/API supports it.
+- Video capture uses CameraX Recorder, preferring UHD/4K and automatically falling back to a supported lower quality.
+- Optional microphone permission is requested only when the user starts recording. Video can proceed without audio after denying it.
 
-## Camera capability limits
+## Editor
 
-The app does not promise capabilities the phone firmware may not expose. Sensor resolution, multi-frame HDR, optical/electronic stabilization, RAW/DNG, manual shutter/ISO and additional lenses depend on the device camera HAL and supported CameraX use cases. This initial version does not claim RAW capture or computational multi-frame night/HDR processing. JPEG quality 100 is an encoder setting, not a guarantee of sensor-native quality.
+- Offline editing with deterministic pixel operations: brightness, contrast, saturation, warmth and vignette.
+- Open images with Android's system document picker and save into Pictures/UltraPhoto.
+
+## Device notes
+
+Xiaomi lists the POCO X5 Pro 5G with a 108 MP main camera, 8 MP ultra-wide camera, 2 MP macro camera, and rear-camera video recording up to 4K/30 fps. This describes the phone's hardware and stock-camera feature set, not a guarantee that every lens or resolution is exposed to third-party CameraX apps.
+
+CameraX queries capabilities from the active camera/HAL. RAW/DNG, Ultra HDR, Night/HDR extensions, Low Light Boost, the available lens list, video quality and stabilization are not guaranteed: they depend on the phone's OS build, camera vendor implementation, and active camera. CameraX chooses the highest still size exposed for the currently bound use-case combination; it cannot force the HAL to expose a proprietary 108 MP mode.
 
 ## Build
 
-Requirements: JDK 17, Android SDK Platform 36, Android Build Tools 36.0.0 and Gradle 8.13.
+- JDK 17
+- Android SDK Platform 36 and Build Tools 36.0.0
+- Gradle 8.13
+- Android Gradle Plugin 8.13.2
+- Kotlin 2.2.21
 
-Run: gradle assembleDebug
+Run `gradle assembleDebug`. Output: `app/build/outputs/apk/debug/app-debug.apk`.
 
-APK output: app/build/outputs/apk/debug/app-debug.apk
+GitHub Actions runs the build on pushes to `main` and uploads the debug APK as a 14-day artifact.
 
-Open the project in a recent Android Studio release if you prefer IDE builds. GitHub Actions builds the debug APK and uploads it as a 14-day artifact.
+## Privacy and permissions
 
-## Device target
-
-Configured for Android 8.0+ (minSdk 26), intended for testing on POCO X5 Pro 5G. Camera capability checks on the actual phone are required; emulator success is not a substitute for device testing.
-
-## Privacy
-
-The manifest requests camera permission only. The editor uses Android's system document picker; media output uses MediaStore. No INTERNET permission is declared.
+The application requests Camera permission for photography and optionally Microphone permission when the user starts video recording. The editor uses Android's system picker. The manifest does not declare INTERNET permission.
